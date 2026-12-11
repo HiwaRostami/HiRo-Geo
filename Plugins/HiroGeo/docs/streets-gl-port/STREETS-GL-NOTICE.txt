@@ -1,0 +1,66 @@
+Streets.gl algorithm adaptations
+Original repository: https://github.com/StrandedKitty/streets-gl
+M4/M5/M6 code-only continuation:
+- StreetSurfaceOwnership.h / StreetEngine.h bake the reference projected z-index ownership into retained geometry; source contract VectorPolylineHandler.getPathParams, Tile3DProjectedGeometry.ZIndexMap and OSMAreaQualifierFactory. Exact source SHA256 values retained in Core/fixtures/m4-differential-results.json. New convex subtraction/grid indexing/barycentric channel interpolation uses Core values and the existing numerical precision contract; no new backend dependency copied.
+- StreetTerrainProjection.h adapts src/lib/tile-processing/tile3d/builders/GeometryGroundProjector.ts, project/getTriangle/triangulateConvex; SHA256 69f7246e9ba1e036734ed29a82ad51dce04151dbe837e01693de3aaca9be17c4. Adaptations: explicit rectangular grid/topology/height provider; double precision; all UV/scalar channels and provenance; project before custom curb construction; supplied actual UE grid and evaluator preserved. Optional metric deck domains are a separate explicit Core host contract, not a guessed reference OSM layer-height formula.
+- StreetReferenceUV.h adapts RoadBuilder.buildConnection/buildSegment/getControlPoints and src/lib/tile-processing/tile3d/utils.ts getRoadUV, VectorPolylineHandler.getPathParams. Full loaded source SHA256 values retained in Core/fixtures/m6-uv-model-results.json. Adaptations: C++17 value-triangle/UV outputs, Core/reference axis and geographic-scale conversion, resolved metric widths/lanes; optional side and continuation controls. Source-model only; final mesh/material integration remains incomplete.
+- Full Streets.gl MIT notice below applies. No additional bitmap resource was copied; asset provenance clearance remains separate per 08-DEPENDENCY-AND-LICENSE-AUDIT.md.
+2026-11-27 M3 adaptation into StreetAttachedPaths.h / StreetEngine.h:
+- src/lib/tile-processing/vector/qualifiers/factories/osm/OSMPolylineQualifierFactory.ts, roadway attached path descriptors/width stacking; SHA256 628712e3a1bda6ef4a688ad8f340808144ea83f16015c68c0f9ca3ab01e09120.
+- src/lib/tile-processing/vector/qualifiers/factories/osm/helpers/getSidewalkSideFromTags.ts; SHA256 ffcfa7b8998354900aead99cf360de45605600e89a803ba9bf6b52b9a906a9e7.
+- src/lib/tile-processing/vector/qualifiers/factories/osm/helpers/getCyclwaySideFromTags.ts; SHA256 29a9d0b1e0d5de4b6a607259be46fe6f8a9439642ee536337e3883bcd183d3b8.
+- src/lib/tile-processing/tile3d/builders/RoadBuilder.ts side-filtered buildSegment/buildConnectionAttributesStart/End; same source SHA256 recorded for M2 below. VectorPolylineHandler.getPathBuilderVertices/processPathEnd supplies continuation contract; hashes retained in m3-differential-results.json.
+Changes: independent C++17 descriptors, original centerline/source nodes, bounded/reflected controls and side-filtered triangle positions; existing explicit metric sidewalk widths/separate-side ownership overrides retained. Cycle default is physical 2m. Source-space convex parent clipping prevents independent rounding of shared boundaries; final M2 Boolean occupancy/backend remains. All attached geometry retains existing pavement bindings/elevation; new cycle assets/UVs and crossing/curb redesign are deferred. Single attached union prevents artificial internal seams between identically bound surfaces. Full MIT copyright/permission notice below remains required. No new dependency installation or copied backend. Differential results include current reference source hashes.
+See AUTONOMOUS-PARITY-PROGRESS.md and ROAD-SIDEWALK-PIPELINE-COMPARISON.md for adaptation scope and source provenance.
+
+2026-11-27 M1 adaptation into Source/HiroGeo/Public/SharedGeometry/StreetTopology.h:
+- src/lib/road-graph/RoadGraph.ts, initIntersections; SHA256 f856ff96c51b935c82edec8c736916b0f1b688426e71ec6e61945b453efb8c2b.
+- src/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider.ts, getIntersectionMaterial; SHA256 d33b87e22a9702a6f0a2b60d764c5aa1961b726effe74286833c7f2d988f3bc1.
+Adaptations: standalone C++17 value types; uniform-grid neighborhood index instead of RBush; 0.01-metre local-coordinate search tolerance; explicit grade/path/network/source-namespace isolation; source and neighbor provenance; deterministic first-insertion association and material-frequency ties. No third-party spatial-index code copied. Current union wedge meshing retained rather than porting M2 trim/polygon construction. Material frequency supports all existing HiRo surface families, beyond the reference's three intersection materials.
+
+2026-11-27 M2 adaptation into Source/HiroGeo/Public/SharedGeometry/StreetJunctionGeometry.h:
+- src/lib/road-graph/IntersectionPolygonBuilder.ts, Segment and getPolygon/getTrimmedEnd; SHA256 373d112116cc0762ded7fe0224d6f3a0465db42c0679093eefd9069a1afcb7fb.
+- src/lib/tile-processing/tile3d/builders/RoadBuilder.ts, getControlPoints and segment/connection position construction; SHA256 0c1cbca43df6219cf39797e3cde1389e4a1384442c93a55b6d1272ee14c7f004.
+Adaptations: standalone Core value types; swap north/east reference axes explicitly; finite adjacent offset intersections, projected candidates, progress ordering and clamped mouths; bounded width*5 bisectors/reflected controls; existing Boost planar union consumes footprints and existing terrain evaluator samples output. Reference's fixed 16-unit intersection search extension is expressed in Core local metres; exact Mercator-vs-local numeric equivalence remains a differential-validation item. M1 graph provenance and material ownership retained. Existing sidewalk offset chains and UV pipeline not replaced. Short branches consumed by opposing trims are owned by junction patches rather than emitting inverted strips. No dependency code copied.
+
+2026-11-27 M1/M2 unit correction: BuildStreets now converts reference-coordinate constants through CoordinateFrame.ReferenceMercatorToActiveScale (cos(origin latitude) for local metric geometry, identity for Web Mercator). This supersedes the earlier unconverted local-metre 0.01/16 descriptions above. Resolved OSM widths, metric dimensions, width-relative factors and numerical safety tolerances are not rescaled. Flat adapter now supplies the active geographic origin rather than a synthetic zero latitude. This is local metric scale equivalence, not full finite-area reprojection.
+Focused differential runner Core/tests/RunM2Differential.cjs executes the existing local RoadGraph, IntersectionPolygonBuilder and RoadBuilder source and the unmodified getPathBuilderVertices/processPathEnd method text from VectorPolylineHandler.ts. No reference implementation is vendored into the runner. Source SHA256 values are retained in Core/fixtures/m2-differential-results.json. Uses only already-installed reference TypeScript/earcut dependencies; no new runtime dependency or downloaded code. The independent triangle-soup coverage comparison uses the existing Boost polygon overlay at 1 micrometre resolution, versus production's 0.1 millimetre grid; common-library limitations are explicitly retained in the acceptance report.
+
+2026-11-27 M2 junction triangle coverage correction:
+- Original Streets.gl provider closes/reverses junction rings in src/lib/tile-processing/tile3d/providers/Tile3DFromVectorProvider.ts, addIntersectionPolygonsToHandlers; src/lib/tile-processing/tile3d/builders/Tile3DMultipolygon.ts, getFootprint, triangulates them with earcut. Current full source hashes are retained by the differential runner in Core/fixtures/m2-differential-results.json.
+- StreetJunctionTriangulation.h adapts the single-outer-ring portion of the existing local earcut 2.2.2 node_modules/earcut/src/earcut.js; SHA256 93a88283ffd2d823a6067c61ba00ae72859a92663e8c7d7da23298664bcb46b8. Copyright (c) 2016, Mapbox, ISC. Full required notice is EARCUT-LICENSE.txt, which must accompany distributions of this adaptation.
+- Changes: standalone C++17 pointer-stable node pool/value triangles; no holes or z-order acceleration (junctions are single outer rings); retain ear selection/filter/cure/diagonal split predicates and traversal order. Preserve the raw ring duplicates and provider order before triangulation. Insert covered triangles into the existing Boost union, not a replacement mesh backend. No third-party installation/download. This supersedes the prior note that no dependency source was adapted. ISC applies to the earcut adaptation separately from the Streets.gl MIT notice below.
+
+MIT License
+
+
+Copyright (c) 2020-2023 StrandedKitty
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+M6 UV and mesh-adapter provenance: `Source/HiroGeo/Public/SharedGeometry/StreetReferenceUV.h`
+adapts the Streets.gl `RoadBuilder` lane/longitudinal UV primitive and material
+parameter rules. Reference source locations and hashes are recorded in
+`Core/fixtures/m6-uv-model-results.json`; final owned-mesh interpolation and
+material selection are HiRo implementations. The original Streets.gl MIT
+notice above applies to adapted source code. No Streets.gl bitmap was copied.
+HiRo's independently generated marked-road and cycleway images, hashes, and
+commercial-redistribution disposition are recorded in
+`Resources/CoreStreet/Textures/ASSET-PROVENANCE.md`.
+M6 junction contract integration (2026-12-04): reuses the already attributed M2 StreetJunctionGeometry implementation. Junction UV/material resolution follows StrandedKitty/streets-gl src/lib/tile-processing/tile3d/handlers/VectorAreaHandler.ts::handleRoadIntersection (SHA-256 03fe3c6292c0d68db90d80c2888f65ed5983e7952186c45eefa4a1679e5e26c3), asphalt/concrete planar scale 20, cobblestone scale 6. Existing MIT copyright/license notices above apply. No new dependency or reference texture copied.
